@@ -70,7 +70,7 @@
                     v-describedby="'config-upload-size-hint'"
                     v-model="uploadSizeMb"
                     :min="1"
-                    :max="95"
+                    :max="maxUploadSizeMb"
                     :step="1"
                     controls-position="right"
                   />
@@ -510,6 +510,8 @@ const configForm = reactive({
   }
 })
 
+const maxUploadSizeMb = ref(2048)
+
 const uploadSizeMb = computed({
   get: () => Math.round((configForm.transfer.upload.uploadsize / BYTES_PER_MB) * 100) / 100,
   set: (value: number | undefined) => {
@@ -539,6 +541,8 @@ const applyConfig = (config: AdminConfig) => {
   Object.assign(configForm.base, config.base)
   Object.assign(configForm.storage, config.storage)
   Object.assign(configForm.transfer, config.transfer)
+  const limitMb = config.transfer.upload.max_upload_mb
+  maxUploadSizeMb.value = typeof limitMb === 'number' && limitMb > 0 ? limitMb : 95
   configForm.security.enable_audit_log = config.security.enable_audit_log
   configForm.security.enable_access_log = config.security.enable_access_log
   configForm.security.require_turnstile = config.security.require_turnstile

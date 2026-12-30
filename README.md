@@ -6,6 +6,8 @@ A file and text sharing app you host in your own Cloudflare account. Upload, set
 
 Cloudflare Workers + R2 + D1 · English / 简体中文 / 日本語 · Light & dark themes
 
+> **Fork note (SangYu666/r2filebox).** The single-file ceiling is configurable from the Cloudflare dashboard instead of a hard-coded constant: set the Worker variable `MAX_UPLOAD_LIMIT_MB` (MiB, default `2048`, clamped to `1..10240`). `keep_vars = true` is enabled in `wrangler.toml` so dashboard-managed variables survive deploys. Part count and the completion body limit scale automatically with this value; the direct admin setting (`MAX_UPLOAD_BYTES`) can then be raised up to the ceiling from the admin console.
+
 [![Latest Release](https://img.shields.io/github/v/release/workHMZ/r2filebox?sort=semver)](https://github.com/workHMZ/r2filebox/releases/latest)
 [![CI](https://github.com/workHMZ/r2filebox/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/workHMZ/r2filebox/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/workHMZ/r2filebox/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/workHMZ/r2filebox/actions/workflows/codeql.yml)
@@ -155,7 +157,7 @@ npm run deploy:dry-run
 
 | Setting | Default |
 |---|---|
-| File size | 50 MiB; adjustable from 1–95 MiB |
+| File size | 50 MiB by default; admin-adjustable up to `MAX_UPLOAD_LIMIT_MB` (Worker variable, default 2048 MiB, max 10240 MiB) |
 | Storage budget | 8 GiB soft limit for managed content and upload reservations |
 | Share expiry | 24 hours; maximum 168 hours by default, adjustable in admin |
 | Pickups per share | 10 |
@@ -266,7 +268,7 @@ npm run deploy:dry-run
 
 | 设置 | 默认值 |
 |---|---|
-| 单文件大小 | 50 MiB，后台可调 1–95 MiB |
+| 单文件大小 | 默认 50 MiB；后台可调上限由 Worker 变量 `MAX_UPLOAD_LIMIT_MB` 决定（默认 2048 MiB，最大 10240 MiB） |
 | 存储预算 | 8 GiB 软上限，计入托管内容和上传预留 |
 | 分享有效期 | 24 小时；默认上限 168 小时，后台可调 |
 | 每份分享取件次数 | 10 次 |
@@ -377,7 +379,7 @@ npm run deploy:dry-run
 
 | 設定 | 既定値 |
 |---|---|
-| ファイルサイズ | 50 MiB。管理画面で 1–95 MiB に変更可 |
+| ファイルサイズ | 既定 50 MiB。管理画面の上限は Worker 変数 `MAX_UPLOAD_LIMIT_MB` で決まります（既定 2048 MiB、最大 10240 MiB） |
 | ストレージ容量 | 管理対象データとアップロード予約分を含む 8 GiB のソフト上限 |
 | 共有の有効期限 | 24 時間。既定の上限は 168 時間で、管理画面から変更可 |
 | 共有ごとの受取回数 | 10 回 |

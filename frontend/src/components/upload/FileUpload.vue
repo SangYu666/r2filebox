@@ -216,7 +216,6 @@ const UPLOAD_STATE_PREFIX = 'r2filebox-upload:'
 const UPLOAD_STATE_MAX_AGE = 24 * 60 * 60 * 1000
 const DEDUP_CAPABILITY_PREFIX = 'r2filebox-dedup:'
 const MAX_DEDUP_TOKEN_LENGTH = 4096
-const MAX_UPLOAD_PARTS = 12
 const FINGERPRINT_SAMPLE_SIZE = 64 * 1024
 
 const selectedFile = ref<File | null>(null)
@@ -268,6 +267,14 @@ const maxUploadBytes = computed(() => {
   const config = configStore.config
   if (!config) return null
   return config.maxUploadBytes > 0 ? config.maxUploadBytes : null
+})
+// The Worker's per-file ceiling comes from its MAX_UPLOAD_LIMIT_MB variable and
+// is exposed as maxUploadBytesLimit; allow enough parts for the full ceiling.
+const maxUploadParts = computed(() => {
+  const limit = configStore.config?.maxUploadBytesLimit
+  return typeof limit === 'number' && limit > 0
+    ? Math.max(12, Math.ceil(limit / CONTENT_FINGERPRINT_PART_SIZE))
+    : 12
 })
 const uploadLimitText = computed(() => {
   if (maxUploadBytes.value === null) {
@@ -817,7 +824,7 @@ const loadUploadState = (
       state.partSize <= 0 ||
       !Number.isInteger(state.partCount) ||
       state.partCount <= 0 ||
-      state.partCount > MAX_UPLOAD_PARTS ||
+      state.partCount > maxUploadParts.value ||
       state.partCount !== Math.ceil(file.size / state.partSize) ||
       !Array.isArray(state.parts) ||
       !state.parts.every((part) =>

@@ -1147,6 +1147,7 @@ function adminConfigDto(config: RuntimeConfig) {
       upload: {
         openupload: config.enablePublicUpload ? 1 : 0,
         uploadsize: config.maxUploadBytes,
+        max_upload_mb: Math.floor(config.maxUploadBytesLimit / 1024 / 1024),
       },
       rate_limit: {
         enabled: config.enableNativeRateLimit ? 1 : 0,

@@ -6,6 +6,9 @@ compatibility_date = "2026-11-10"
 compatibility_flags = ["nodejs_compat"]
 upload_source_maps = true
 workers_dev = true
+# Fork change: keep dashboard-managed Worker variables (e.g. MAX_UPLOAD_LIMIT_MB)
+# across `wrangler deploy` runs instead of wiping them on every deploy.
+keep_vars = true
 
 [placement]
 mode = "smart"

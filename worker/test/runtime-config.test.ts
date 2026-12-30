@@ -105,6 +105,7 @@ describe('runtime configuration', () => {
       'maxExpireHours',
       'maxTextBytes',
       'maxUploadBytes',
+      'maxUploadBytesLimit',
       'name',
       'openUpload',
       'requireTurnstile',

@@ -14,7 +14,13 @@ interface DeploymentMetadataBindings {
   GIT_COMMIT_HASH?: string
 }
 
-export type Env = CloudflareBindings & SecretBindings & DeploymentMetadataBindings
+interface RuntimeTuningBindings {
+  // Fork change: optional Cloudflare Worker variable (plain text), in MiB.
+  // Controls the single-file ceiling without code changes; defaults to 2048.
+  MAX_UPLOAD_LIMIT_MB?: string
+}
+
+export type Env = CloudflareBindings & SecretBindings & DeploymentMetadataBindings & RuntimeTuningBindings
 
 export interface Share {
   id: string

@@ -17,6 +17,7 @@ import { getRequiredSecret } from '../lib/env'
 import { getClientIp } from '../lib/security'
 import { signJWT, verifyJWT } from '../lib/auth'
 import {
+  getMaxMultipartParts,
   getRuntimeConfig,
   MAX_TEXT_BYTES_LIMIT,
   RuntimeConfigUnavailableError,
@@ -52,9 +53,10 @@ const MULTIPART_PART_SIZE = CONTENT_FINGERPRINT_PART_SIZE
 // format separately from the decoded UTF-8 text limit checked below.
 const MAX_TEXT_REQUEST_BYTES = (MAX_TEXT_BYTES_LIMIT * 6) + (64 * 1024)
 const MAX_INIT_BODY_BYTES = 16 * 1024
-const MAX_COMPLETE_BODY_BYTES = 32 * 1024
+// Completion carries one signed receipt per part, so its JSON body scales with
+// the configured part ceiling (2 KiB headroom per part + fixed envelope).
+const completeBodyBytes = (env: Env) => 4096 + getMaxMultipartParts(env) * 2048
 const MAX_RESOLVE_BODY_BYTES = 4 * 1024
-const MAX_MULTIPART_PARTS = 12
 // Bound pickup sessions to one hour and the share's own expiry. Repeated
 // downloads within this window do not consume another pickup slot.
 const DOWNLOAD_SESSION_TTL_SECONDS = 60 * 60
@@ -410,7 +412,7 @@ async function uploadMultipartPart(c: Context<{ Bindings: Bindings }>) {
     }
     const rawPartNumber = c.req.header('X-Part-Number')
     const partNumber = Number.parseInt(rawPartNumber || '', 10)
-    if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > MAX_MULTIPART_PARTS) {
+    if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > getMaxMultipartParts(c.env)) {
       return c.json(error(ErrorCode.INVALID_PART_NUMBER, 400, 'Invalid part number'), 400)
     }
     const payload = await verifyUploadToken(c, uploadToken)
@@ -544,9 +546,9 @@ async function completeMultipartFileShare(c: Context<{ Bindings: Bindings }>) {
     if (!payload) {
       return c.json(error(ErrorCode.INVALID_UPLOAD_SESSION, 401, 'Invalid upload session'), 401)
     }
-    const body = await readStructuredBody(c.req.raw, MAX_COMPLETE_BODY_BYTES)
+    const body = await readStructuredBody(c.req.raw, completeBodyBytes(c.env))
     const code = String(body.code || '')
-    if (!Array.isArray(body.parts) || body.parts.length > MAX_MULTIPART_PARTS) {
+    if (!Array.isArray(body.parts) || body.parts.length > getMaxMultipartParts(c.env)) {
       return c.json(error(ErrorCode.INVALID_COMPLETE_INFO, 400, 'Invalid completion info'), 400)
     }
     if (!body.parts.length) {
@@ -1224,7 +1226,7 @@ async function verifyPartReceipts(
   session: UploadSession,
   rawParts: unknown,
 ): Promise<Array<R2UploadedPart & { sha256: string, partSize: number }> | null> {
-  if (!Array.isArray(rawParts) || !rawParts.length || rawParts.length > MAX_MULTIPART_PARTS) {
+  if (!Array.isArray(rawParts) || !rawParts.length || rawParts.length > getMaxMultipartParts(env)) {
     return null
   }
   const secret = getRequiredSecret(env, 'SESSION_SECRET')

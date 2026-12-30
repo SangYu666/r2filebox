@@ -71,6 +71,7 @@ export interface AdminConfig {
     upload: {
       openupload: number
       uploadsize: number
+      max_upload_mb: number
     }
     rate_limit: {
       enabled: number

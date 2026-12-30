@@ -1,17 +1,38 @@
 import type { AdminAuthMode, Env } from '../types'
 import { DB } from './db'
 import { boolEnv, clamp, intEnv } from './env'
+import { CONTENT_FINGERPRINT_PART_SIZE } from './content-fingerprint'
 
 const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024
-const MAX_UPLOAD_BYTES_LIMIT = 95 * 1024 * 1024
+// Fork change: the per-file ceiling is no longer a hard-coded 95 MiB constant.
+// Set the Worker variable MAX_UPLOAD_LIMIT_MB (MiB) in the Cloudflare dashboard
+// to change it without a redeploy; absent/invalid values fall back to the
+// default below, and values outside 1..10240 are clamped.
+const DEFAULT_MAX_UPLOAD_LIMIT_MB = 2048
+const HARD_MAX_UPLOAD_LIMIT_MB = 10240
+// Keep the historical floor of 12 parts (8 MiB each) for tiny limits.
+const MIN_MULTIPART_PARTS = 12
 export const MAX_TEXT_BYTES_LIMIT = 1024 * 1024
 export const DEFAULT_CLEANUP_BATCH_SIZE = 100
+
+export function getMaxUploadBytesLimit(env: Env): number {
+  const limitMb = clamp(intEnv(env.MAX_UPLOAD_LIMIT_MB, DEFAULT_MAX_UPLOAD_LIMIT_MB), 1, HARD_MAX_UPLOAD_LIMIT_MB)
+  return limitMb * 1024 * 1024
+}
+
+export function getMaxMultipartParts(env: Env): number {
+  return Math.max(
+    MIN_MULTIPART_PARTS,
+    Math.ceil(getMaxUploadBytesLimit(env) / CONTENT_FINGERPRINT_PART_SIZE),
+  )
+}
 
 export interface RuntimeConfig {
   appName: string
   appDescription: string
   codeLength: number
   maxUploadBytes: number
+  maxUploadBytesLimit: number
   maxTextBytes: number
   maxTotalStorageBytes: number
   defaultExpireHours: number
@@ -58,10 +79,11 @@ export async function getRuntimeConfig(env: Env, db = new DB(env.DB)): Promise<R
 function buildRuntimeConfig(env: Env, settings: Record<string, string> = {}): RuntimeConfig {
   const minUploadBytes = 1024 * 1024
   const maxExpireHours = clamp(numberValue(settings.MAX_EXPIRE_HOURS, 168), 1, 8760)
+  const maxUploadBytesLimit = getMaxUploadBytesLimit(env)
   const maxUploadBytes = clamp(
     numberValue(settings.MAX_UPLOAD_BYTES, DEFAULT_MAX_UPLOAD_BYTES),
     minUploadBytes,
-    MAX_UPLOAD_BYTES_LIMIT,
+    maxUploadBytesLimit,
   )
 
   const adminAuthMode = parseAdminAuthMode(settings.ADMIN_AUTH_MODE, settings.ADMIN_PASSKEY_ONLY)
@@ -71,6 +93,7 @@ function buildRuntimeConfig(env: Env, settings: Record<string, string> = {}): Ru
     appDescription: stringValue(settings.APP_DESCRIPTION, 'Private code-based file sharing on Cloudflare R2'),
     codeLength: clamp(numberValue(settings.CODE_LENGTH, 12), 6, 64),
     maxUploadBytes,
+    maxUploadBytesLimit,
     maxTextBytes: Math.min(maxUploadBytes, MAX_TEXT_BYTES_LIMIT),
     maxTotalStorageBytes: Math.max(numberValue(settings.MAX_TOTAL_STORAGE_BYTES, 8 * 1024 * 1024 * 1024), 1),
     defaultExpireHours: clamp(numberValue(settings.DEFAULT_EXPIRE_HOURS, 24), 1, maxExpireHours),
